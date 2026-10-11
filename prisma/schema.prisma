@@ -1,0 +1,366 @@
+// ============================================================
+// مخزني — Prisma schema (SQLite)
+// Quantities & money are Decimal to keep FIFO costing exact.
+// ============================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  KEEPER
+  VIEWER
+}
+
+enum MovementType {
+  RECEIPT
+  ISSUE
+  TRANSFER
+  ADJUSTMENT
+  SALES_ISSUE
+  SALES_RETURN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+  RETURNED
+}
+
+enum MovementStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+}
+
+enum POStatus {
+  DRAFT
+  SENT
+  PARTIAL
+  RECEIVED
+  CANCELLED
+}
+
+model User {
+  id                 String          @id @default(cuid())
+  name               String
+  email              String          @unique
+  passwordHash       String
+  role               Role            @default(ADMIN)
+  mustChangePassword Boolean         @default(false)
+  isActive           Boolean         @default(true)
+  apiKey             String?         @unique
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  movements          StockMovement[]
+  auditLogs          AuditLog[]
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  nameEn    String?
+  color     String?
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Category[] @relation("CategoryTree")
+  products  Product[]
+  createdAt DateTime   @default(now())
+}
+
+model Unit {
+  id            String    @id @default(cuid())
+  name          String
+  nameEn        String?
+  symbol        String
+  allowsDecimal Boolean   @default(false)
+  products      Product[]
+  createdAt     DateTime  @default(now())
+}
+
+model Product {
+  id                String              @id @default(cuid())
+  sku               String              @unique
+  barcode           String?             @unique
+  name              String
+  nameEn            String?
+  description       String?
+  categoryId        String?
+  category          Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  unitId            String
+  unit              Unit                @relation(fields: [unitId], references: [id])
+  minStock          Decimal             @default(0)
+  reorderQty        Decimal             @default(0)
+  lastCost          Decimal             @default(0)
+  salePrice         Decimal             @default(0)
+  trackExpiry       Boolean             @default(false)
+  imageUrl          String?
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  batches           Batch[]
+  lines             StockMovementLine[]
+  poLines           PurchaseOrderLine[]
+  ledger            LedgerEntry[]
+  salesInvoiceLines SalesInvoiceLine[]
+
+  @@index([categoryId])
+  @@index([name])
+}
+
+model Warehouse {
+  id             String          @id @default(cuid())
+  code           String          @unique
+  name           String
+  nameEn         String?
+  location       String?
+  manager        String?
+  phone          String?
+  color          String?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  batches        Batch[]
+  movementsFrom  StockMovement[] @relation("MovementFrom")
+  movementsTo    StockMovement[] @relation("MovementTo")
+  ledger         LedgerEntry[]
+  purchaseOrders PurchaseOrder[]
+  salesInvoices  SalesInvoice[]
+}
+
+model Supplier {
+  id             String          @id @default(cuid())
+  code           String          @unique
+  name           String
+  contactName    String?
+  phone          String?
+  email          String?
+  address        String?
+  taxNumber      String?
+  notes          String?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  purchaseOrders PurchaseOrder[]
+  movements      StockMovement[]
+}
+
+/// FIFO cost layer. One row per received lot per warehouse.
+model Batch {
+  id           String             @id @default(cuid())
+  productId    String
+  product      Product            @relation(fields: [productId], references: [id])
+  warehouseId  String
+  warehouse    Warehouse          @relation(fields: [warehouseId], references: [id])
+  batchNo      String?
+  expiryDate   DateTime?
+  unitCost     Decimal
+  qtyReceived  Decimal
+  qtyRemaining Decimal
+  /// Original receipt date — preserved across transfers to keep FIFO age.
+  receivedAt   DateTime
+  sourceLineId String?
+  createdAt    DateTime           @default(now())
+  consumptions BatchConsumption[]
+  ledger       LedgerEntry[]
+
+  @@index([productId, warehouseId, qtyRemaining])
+  @@index([expiryDate])
+}
+
+model StockMovement {
+  id              String              @id @default(cuid())
+  number          String              @unique
+  type            MovementType
+  status          MovementStatus      @default(DRAFT)
+  warehouseId     String
+  warehouse       Warehouse           @relation("MovementFrom", fields: [warehouseId], references: [id])
+  toWarehouseId   String?
+  toWarehouse     Warehouse?          @relation("MovementTo", fields: [toWarehouseId], references: [id])
+  supplierId      String?
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder?      @relation(fields: [purchaseOrderId], references: [id])
+  reference       String?
+  notes           String?
+  date            DateTime            @default(now())
+  postedAt        DateTime?
+  totalValue      Decimal             @default(0)
+  createdById     String?
+  createdBy       User?               @relation(fields: [createdById], references: [id])
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  lines           StockMovementLine[]
+  ledger          LedgerEntry[]
+  salesInvoice    SalesInvoice?
+
+  @@index([type, status, date])
+  @@index([warehouseId])
+}
+
+model StockMovementLine {
+  id           String             @id @default(cuid())
+  movementId   String
+  movement     StockMovement      @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product            @relation(fields: [productId], references: [id])
+  /// RECEIPT/ISSUE/TRANSFER: positive qty. ADJUSTMENT: signed diff (set on posting).
+  qty          Decimal
+  /// ADJUSTMENT only: physically counted quantity.
+  countedQty   Decimal?
+  /// RECEIPT: entered cost. ISSUE/TRANSFER: weighted cost of consumed layers (set on posting).
+  unitCost     Decimal            @default(0)
+  totalCost    Decimal            @default(0)
+  batchNo      String?
+  expiryDate   DateTime?
+  poLineId     String?
+  consumptions BatchConsumption[]
+  ledger       LedgerEntry[]
+
+  @@index([movementId])
+  @@index([productId])
+}
+
+model BatchConsumption {
+  id        String            @id @default(cuid())
+  lineId    String
+  line      StockMovementLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  batchId   String
+  batch     Batch             @relation(fields: [batchId], references: [id])
+  qty       Decimal
+  unitCost  Decimal
+  createdAt DateTime          @default(now())
+
+  @@index([batchId])
+}
+
+/// Immutable stock ledger — basis for stock cards and movement reports.
+model LedgerEntry {
+  id          String            @id @default(cuid())
+  productId   String
+  product     Product           @relation(fields: [productId], references: [id])
+  warehouseId String
+  warehouse   Warehouse         @relation(fields: [warehouseId], references: [id])
+  batchId     String
+  batch       Batch             @relation(fields: [batchId], references: [id])
+  movementId  String
+  movement    StockMovement     @relation(fields: [movementId], references: [id])
+  lineId      String
+  line        StockMovementLine @relation(fields: [lineId], references: [id])
+  type        MovementType
+  qtyChange   Decimal
+  unitCost    Decimal
+  value       Decimal
+  date        DateTime
+  createdAt   DateTime          @default(now())
+
+  @@index([productId, warehouseId, date])
+  @@index([date])
+  @@index([movementId])
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  number       String              @unique
+  supplierId   String
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  warehouseId  String
+  warehouse    Warehouse           @relation(fields: [warehouseId], references: [id])
+  status       POStatus            @default(DRAFT)
+  orderDate    DateTime            @default(now())
+  expectedDate DateTime?
+  notes        String?
+  total        Decimal             @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  lines        PurchaseOrderLine[]
+  movements    StockMovement[]
+
+  @@index([supplierId])
+  @@index([status])
+}
+
+model PurchaseOrderLine {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  qtyOrdered      Decimal
+  qtyReceived     Decimal       @default(0)
+  unitCost        Decimal
+
+  @@index([purchaseOrderId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Sequence {
+  key   String @id
+  value Int    @default(0)
+}
+
+model Customer {
+  id        String         @id @default(cuid())
+  code      String         @unique
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  taxNumber String?
+  notes     String?
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  invoices  SalesInvoice[]
+}
+
+model SalesInvoice {
+  id          String             @id @default(cuid())
+  number      String             @unique
+  customerId  String
+  customer    Customer           @relation(fields: [customerId], references: [id])
+  warehouseId String
+  warehouse   Warehouse          @relation(fields: [warehouseId], references: [id])
+  status      InvoiceStatus      @default(DRAFT)
+  date        DateTime           @default(now())
+  totalAmount Decimal            @default(0)
+  discount    Decimal            @default(0)
+  netAmount   Decimal            @default(0)
+  notes       String?
+  movementId  String?            @unique
+  movement    StockMovement?     @relation(fields: [movementId], references: [id])
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  lines       SalesInvoiceLine[]
+}
+
+model SalesInvoiceLine {
+  id        String       @id @default(cuid())
+  invoiceId String
+  invoice   SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product      @relation(fields: [productId], references: [id])
+  qty       Decimal
+  qtyReturned Decimal    @default(0)
+  unitPrice Decimal
+  total     Decimal
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String   
+  entity    String   
+  entityId  String   
+  details   String?  
+  createdAt DateTime @default(now())
+}

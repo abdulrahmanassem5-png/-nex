@@ -1,0 +1,148 @@
+/* ============================================================
+   مخزني — Design Tokens
+   All colors are HSL. Themes switch via [data-theme] on <html>.
+   ============================================================ */
+
+:root {
+  /* Brand hues */
+  --hue-primary: 262;
+  --hue-accent: 190;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Typography */
+  --font-sans: var(--font-cairo), var(--font-inter), system-ui, sans-serif;
+  --font-num: var(--font-inter), var(--font-cairo), system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.625rem;
+  --fs-3xl: 2.125rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur-med: 260ms;
+  --dur-slow: 480ms;
+
+  /* Layout */
+  --sidebar-w: 268px;
+  --sidebar-w-collapsed: 84px;
+  --topbar-h: 72px;
+}
+
+/* ---------------- Dark (default) ---------------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: hsl(228 45% 6%);
+  --bg-elev: hsl(228 40% 9%);
+  --surface: hsla(228 40% 16% / 0.55);
+  --surface-strong: hsla(228 40% 18% / 0.82);
+  --surface-hover: hsla(228 40% 24% / 0.6);
+  --surface-sunken: hsla(228 50% 4% / 0.5);
+  --border: hsla(230 60% 80% / 0.09);
+  --border-strong: hsla(230 60% 80% / 0.18);
+  --border-glow: hsla(var(--hue-primary) 90% 70% / 0.45);
+
+  --text: hsl(228 30% 96%);
+  --text-muted: hsl(228 15% 70%);
+  --text-faint: hsl(228 12% 50%);
+
+  --primary: hsl(var(--hue-primary) 83% 68%);
+  --primary-strong: hsl(var(--hue-primary) 75% 58%);
+  --primary-soft: hsla(var(--hue-primary) 83% 68% / 0.14);
+  --accent: hsl(var(--hue-accent) 90% 58%);
+  --accent-soft: hsla(var(--hue-accent) 90% 58% / 0.14);
+
+  --success: hsl(155 70% 52%);
+  --success-soft: hsla(155 70% 52% / 0.14);
+  --warning: hsl(38 95% 60%);
+  --warning-soft: hsla(38 95% 60% / 0.14);
+  --danger: hsl(350 85% 66%);
+  --danger-soft: hsla(350 85% 66% / 0.14);
+  --info: hsl(212 95% 66%);
+  --info-soft: hsla(212 95% 66% / 0.14);
+
+  --grad-brand: linear-gradient(135deg, hsl(var(--hue-primary) 85% 66%) 0%, hsl(var(--hue-accent) 90% 58%) 100%);
+  --grad-brand-soft: linear-gradient(135deg, hsla(var(--hue-primary) 85% 66% / 0.22), hsla(var(--hue-accent) 90% 58% / 0.18));
+  --grad-surface: linear-gradient(160deg, hsla(228 50% 30% / 0.35), hsla(228 50% 12% / 0.2));
+
+  --shadow-sm: 0 2px 8px hsla(230 60% 2% / 0.35);
+  --shadow-md: 0 10px 30px hsla(230 60% 2% / 0.45);
+  --shadow-lg: 0 24px 60px hsla(230 60% 2% / 0.55);
+  --shadow-glow: 0 0 0 1px hsla(var(--hue-primary) 90% 70% / 0.35), 0 8px 32px hsla(var(--hue-primary) 90% 60% / 0.28);
+
+  --blur: 18px;
+  --orb-1: hsla(var(--hue-primary) 90% 60% / 0.28);
+  --orb-2: hsla(var(--hue-accent) 90% 55% / 0.2);
+  --orb-3: hsla(320 85% 60% / 0.12);
+  --grid-line: hsla(230 60% 80% / 0.035);
+}
+
+/* ---------------- Light ---------------- */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: hsl(228 40% 97%);
+  --bg-elev: hsl(0 0% 100%);
+  --surface: hsla(0 0% 100% / 0.72);
+  --surface-strong: hsla(0 0% 100% / 0.92);
+  --surface-hover: hsla(228 60% 96% / 0.95);
+  --surface-sunken: hsla(228 40% 92% / 0.6);
+  --border: hsla(228 40% 40% / 0.1);
+  --border-strong: hsla(228 40% 40% / 0.2);
+  --border-glow: hsla(var(--hue-primary) 80% 60% / 0.45);
+
+  --text: hsl(230 35% 14%);
+  --text-muted: hsl(230 15% 40%);
+  --text-faint: hsl(230 12% 58%);
+
+  --primary: hsl(var(--hue-primary) 72% 56%);
+  --primary-strong: hsl(var(--hue-primary) 70% 48%);
+  --primary-soft: hsla(var(--hue-primary) 72% 56% / 0.1);
+  --accent: hsl(var(--hue-accent) 85% 42%);
+  --accent-soft: hsla(var(--hue-accent) 85% 42% / 0.1);
+
+  --success: hsl(155 65% 36%);
+  --success-soft: hsla(155 65% 36% / 0.1);
+  --warning: hsl(32 95% 46%);
+  --warning-soft: hsla(32 95% 46% / 0.12);
+  --danger: hsl(350 75% 52%);
+  --danger-soft: hsla(350 75% 52% / 0.1);
+  --info: hsl(212 85% 50%);
+  --info-soft: hsla(212 85% 50% / 0.1);
+
+  --grad-surface: linear-gradient(160deg, hsla(0 0% 100% / 0.9), hsla(228 60% 97% / 0.7));
+
+  --shadow-sm: 0 2px 8px hsla(230 40% 30% / 0.06);
+  --shadow-md: 0 10px 30px hsla(230 40% 30% / 0.08);
+  --shadow-lg: 0 24px 60px hsla(230 40% 30% / 0.12);
+  --shadow-glow: 0 0 0 1px hsla(var(--hue-primary) 80% 60% / 0.3), 0 8px 28px hsla(var(--hue-primary) 80% 60% / 0.18);
+
+  --orb-1: hsla(var(--hue-primary) 90% 70% / 0.22);
+  --orb-2: hsla(var(--hue-accent) 90% 60% / 0.18);
+  --orb-3: hsla(320 85% 70% / 0.1);
+  --grid-line: hsla(230 40% 30% / 0.04);
+}
